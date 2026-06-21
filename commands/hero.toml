@@ -1,0 +1,12 @@
+description = "Manage hero guidance profiles: switch, show, list, every, add, edit, toggle (/hero [profile | show <name> | list | every on|off | add | edit | remove | on | off | default <name>])"
+prompt = """Hero injects a named guidance profile into every session. The argument is: {{args}}
+
+A lightweight hook already applied the simple ops (switching profile, on/off, list, default, every) before you saw this — for those, just confirm in one short line what is now active.
+
+`every on` turns on per-prompt reinforcement (the active profile is re-sent on every prompt, not just at session start); `every off` reverts to session-start only.
+
+For `show [name]`, the hook surfaced the exact guidance text that profile injects (no name = the active profile). Present that text to the user clearly.
+
+For `add`, `edit`, or `remove` (or to change how a profile behaves), use the `hero` skill: it manages the profile files under the hero config dir. Ask for the rules if they weren't given, write the file, then offer to switch to it.
+
+With no argument, report the active profile and list the available ones."""

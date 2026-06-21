@@ -1,9 +1,12 @@
 {
-  "name": "ponytail",
-  "version": "0.1.0",
-  "description": "Lazy senior dev mode for AI agents. The best code is the code you never wrote.",
-  "keywords": ["pi-package", "pi", "skills", "ponytail"],
+  "name": "hero",
+  "version": "1.0.0",
+  "description": "Generic guidance profiles for AI agents. The best answer is the shortest one that's still complete.",
+  "keywords": ["pi-package", "pi", "skills", "hero", "guidance"],
   "license": "MIT",
+  "scripts": {
+    "test": "node scripts/check-rule-copies.js && node --test tests/*.test.js pi-extension/test/*.test.js"
+  },
   "pi": {
     "extensions": ["./pi-extension/index.js"],
     "skills": ["./skills"]

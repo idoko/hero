@@ -1,9 +1,8 @@
 {
-  "name": "ponytail",
-  "version": "4.4.0",
-  "description": "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.",
+  "name": "hero",
+  "version": "1.0.0",
+  "description": "Generic guidance profiles for AI agents. Injects a named rule set into every session — default: short, clear answers that expand only when asked.",
   "author": {
-    "name": "Dietrich Gebert",
-    "url": "https://github.com/DietrichGebert"
+    "name": "Ido Koren"
   }
 }

@@ -1,28 +1,24 @@
 {
-  "name": "ponytail",
-  "version": "4.4.0",
-  "description": "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.",
+  "name": "hero",
+  "version": "1.0.0",
+  "description": "Generic guidance profiles for AI agents. Injects a named rule set into every session — default: short, clear answers that expand only when asked.",
   "author": {
-    "name": "Dietrich Gebert",
-    "url": "https://github.com/DietrichGebert"
+    "name": "Ido Koren"
   },
-  "homepage": "https://github.com/DietrichGebert/ponytail",
-  "repository": "https://github.com/DietrichGebert/ponytail",
   "license": "MIT",
-  "keywords": ["yagni", "minimalism", "code-review", "productivity"],
+  "keywords": ["guidance", "prompt", "profiles", "productivity"],
   "skills": "./skills/",
   "interface": {
-    "displayName": "Ponytail",
-    "shortDescription": "Lazy senior developer mode",
-    "longDescription": "Prefer YAGNI, the standard library, native platform features, and the smallest correct implementation.",
-    "developerName": "Dietrich Gebert",
+    "displayName": "Hero",
+    "shortDescription": "Guidance profiles for your agent",
+    "longDescription": "Inject a named guidance profile into every session. Switch profiles, set a default, or author your own.",
+    "developerName": "Ido Koren",
     "category": "Productivity",
     "capabilities": ["Instructions", "Lifecycle hooks"],
-    "websiteURL": "https://github.com/DietrichGebert/ponytail",
     "defaultPrompt": [
-      "Use Ponytail mode for this task.",
-      "Review this diff for over-engineering.",
-      "Find the smallest correct implementation."
+      "What hero profile is active?",
+      "Switch hero to the thorough profile.",
+      "Add a hero profile for terse code reviews."
     ],
     "brandColor": "#111111",
     "composerIcon": "./assets/logo.png",

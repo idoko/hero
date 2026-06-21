@@ -5,81 +5,63 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
-  filterSkillBodyForMode,
-  parsePonytailCommand,
-  readDefaultMode,
-  resolveSessionMode,
-  writeDefaultMode,
+  parseHeroCommand,
+  readDefaultProfile,
+  resolveSessionProfile,
+  writeDefaultProfile,
 } from "../index.js";
 
-test("parsePonytailCommand falls back to full when invoked bare and default is off", () => {
-  assert.deepEqual(parsePonytailCommand("", "off"), { type: "set-mode", mode: "full" });
+test("parseHeroCommand reports status when invoked bare", () => {
+  assert.deepEqual(parseHeroCommand("", "concise"), { type: "status" });
 });
 
-test("parsePonytailCommand parses modes, status, and default subcommand", () => {
-  assert.deepEqual(parsePonytailCommand("ultra", "full"), { type: "set-mode", mode: "ultra" });
-  assert.deepEqual(parsePonytailCommand("status", "full"), { type: "status" });
-  assert.deepEqual(parsePonytailCommand("default lite", "full"), { type: "set-default", mode: "lite" });
+test("parseHeroCommand parses profiles, status, list, on/off, and default", () => {
+  assert.deepEqual(parseHeroCommand("thorough", "concise"), { type: "set", profile: "thorough" });
+  assert.deepEqual(parseHeroCommand("status", "concise"), { type: "status" });
+  assert.deepEqual(parseHeroCommand("list", "concise"), { type: "list" });
+  assert.deepEqual(parseHeroCommand("off", "concise"), { type: "set", profile: "off" });
+  assert.deepEqual(parseHeroCommand("on", "thorough"), { type: "set", profile: "thorough" });
+  assert.deepEqual(parseHeroCommand("default thorough", "concise"), { type: "set-default", profile: "thorough" });
+  assert.deepEqual(parseHeroCommand("show concise", "concise"), { type: "show", name: "concise" });
+  assert.deepEqual(parseHeroCommand("show", "concise"), { type: "show", name: "" });
+  assert.deepEqual(parseHeroCommand("every on", "concise"), { type: "set-every", value: true });
+  assert.deepEqual(parseHeroCommand("every off", "concise"), { type: "set-every", value: false });
+  assert.deepEqual(parseHeroCommand("every", "concise"), { type: "every-status" });
+  assert.deepEqual(parseHeroCommand("add reviews", "concise"), { type: "manage", action: "add", name: "reviews" });
 });
 
-test("resolveSessionMode prefers latest persisted session mode", () => {
+test("parseHeroCommand rejects an unknown profile", () => {
+  assert.deepEqual(parseHeroCommand("bogus", "concise"), { type: "invalid", reason: "unknown-profile", name: "bogus" });
+});
+
+test("resolveSessionProfile prefers the latest persisted profile", () => {
   const entries = [
-    { type: "custom", customType: "ponytail-mode", data: { mode: "lite" } },
-    { type: "custom", customType: "ponytail-mode", data: { mode: "ultra" } },
+    { type: "custom", customType: "hero-profile", data: { profile: "concise" } },
+    { type: "custom", customType: "hero-profile", data: { profile: "thorough" } },
   ];
 
-  assert.equal(resolveSessionMode(entries, "full"), "ultra");
+  assert.equal(resolveSessionProfile(entries, "concise"), "thorough");
 });
 
-test("readDefaultMode and writeDefaultMode use XDG config path", () => {
-  const tempDir = mkdtempSync(join(tmpdir(), "ponytail-config-"));
+test("readDefaultProfile and writeDefaultProfile use the XDG config path", () => {
+  const tempDir = mkdtempSync(join(tmpdir(), "hero-config-"));
   const previousXdg = process.env.XDG_CONFIG_HOME;
-  const previousDefault = process.env.PONYTAIL_DEFAULT_MODE;
-  const configPath = join(tempDir, "ponytail", "config.json");
+  const previousDefault = process.env.HERO_DEFAULT_PROFILE;
+  const configPath = join(tempDir, "hero", "config.json");
   process.env.XDG_CONFIG_HOME = tempDir;
-  delete process.env.PONYTAIL_DEFAULT_MODE;
+  delete process.env.HERO_DEFAULT_PROFILE;
 
   try {
-    assert.equal(readDefaultMode(), "full");
-    assert.equal(writeDefaultMode("ultra"), "ultra");
-    assert.equal(readDefaultMode(), "ultra");
+    assert.equal(readDefaultProfile(), "concise");
+    assert.equal(writeDefaultProfile("thorough"), "thorough");
+    assert.equal(readDefaultProfile(), "thorough");
     assert.ok(existsSync(configPath));
-    assert.deepEqual(JSON.parse(readFileSync(configPath, "utf8")), { defaultMode: "ultra" });
+    assert.deepEqual(JSON.parse(readFileSync(configPath, "utf8")), { defaultProfile: "thorough" });
   } finally {
     if (previousXdg === undefined) delete process.env.XDG_CONFIG_HOME;
     else process.env.XDG_CONFIG_HOME = previousXdg;
-    if (previousDefault === undefined) delete process.env.PONYTAIL_DEFAULT_MODE;
-    else process.env.PONYTAIL_DEFAULT_MODE = previousDefault;
+    if (previousDefault === undefined) delete process.env.HERO_DEFAULT_PROFILE;
+    else process.env.HERO_DEFAULT_PROFILE = previousDefault;
     rmSync(tempDir, { recursive: true, force: true });
   }
-});
-
-test("filterSkillBodyForMode keeps only requested intensity examples and rows", () => {
-  const body = `---\nname: ponytail\n---\n| **lite** | keep lite |\n| **full** | keep full |\n| **ultra** | keep ultra |\n- lite: Lite example\n- full: Full example\n- ultra: Ultra example\nOther line`;
-
-  const filtered = filterSkillBodyForMode(body, "ultra");
-
-  assert.ok(!filtered.includes("keep lite"));
-  assert.ok(!filtered.includes("keep full"));
-  assert.ok(filtered.includes("keep ultra"));
-  assert.ok(!filtered.includes("Lite example"));
-  assert.ok(filtered.includes("Ultra example"));
-  assert.ok(filtered.includes("Other line"));
-});
-
-test("filterSkillBodyForMode keeps rule bullets that contain a colon", () => {
-  // Regression: rule bullets outside the Intensity section (e.g. the
-  // "No unrequested abstractions:" rule or the `ponytail:` comment convention)
-  // contain a colon and must not be mistaken for mode-example lines.
-  const skillPath = join(import.meta.dirname, "..", "..", "skills", "ponytail", "SKILL.md");
-  const body = readFileSync(skillPath, "utf8");
-
-  const filtered = filterSkillBodyForMode(body, "full");
-
-  assert.ok(filtered.includes("No unrequested abstractions"));
-  assert.ok(filtered.includes("Mark deliberate simplifications"));
-  // The Intensity examples are still filtered down to the active mode.
-  assert.ok(filtered.includes('full: "`@lru_cache'));
-  assert.ok(!filtered.includes('lite: "Done'));
-  assert.ok(!filtered.includes('ultra: "No cache'));
 });

@@ -1,14 +1,14 @@
 {
-  "name": "ponytail",
+  "name": "hero",
   "interface": {
-    "displayName": "Ponytail"
+    "displayName": "Hero"
   },
   "plugins": [
     {
-      "name": "ponytail",
+      "name": "hero",
       "source": {
         "source": "url",
-        "url": "https://github.com/DietrichGebert/ponytail.git",
+        "url": "https://github.com/idoko/hero.git",
         "ref": "main"
       },
       "policy": {

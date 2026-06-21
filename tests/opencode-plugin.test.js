@@ -9,18 +9,18 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-// Point the plugin's mode-flag at a temp config home BEFORE it loads — the
-// plugin resolves its state path once at load (as it does under a real OpenCode
-// process, where XDG_CONFIG_HOME is already set). The dynamic import below runs
-// after this assignment, so the ordering holds.
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ponytail-opencode-'));
+// Point the plugin's state flag at a temp config home BEFORE it loads — the
+// plugin resolves its state path once at load (as under a real OpenCode process,
+// where XDG_CONFIG_HOME is already set). The dynamic import below runs after
+// this assignment, so the ordering holds.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hero-opencode-'));
 process.env.XDG_CONFIG_HOME = tmp;
-delete process.env.PONYTAIL_DEFAULT_MODE;
-const statePath = path.join(tmp, 'opencode', '.ponytail-active');
+delete process.env.HERO_DEFAULT_PROFILE;
+const statePath = path.join(tmp, 'opencode', '.hero-active');
 
 let loadPlugin;
 test.before(async () => {
-  const url = pathToFileURL(path.join(__dirname, '..', '.opencode', 'plugins', 'ponytail.mjs'));
+  const url = pathToFileURL(path.join(__dirname, '..', '.opencode', 'plugins', 'hero.mjs'));
   loadPlugin = (await import(url)).default;
 });
 
@@ -29,26 +29,26 @@ function transform(hooks) {
   return hooks['experimental.chat.system.transform']({ model: {} }, output).then(() => output.system);
 }
 
-test('system.transform injects the ruleset at the default mode (full)', async () => {
+test('system.transform injects the default profile (concise)', async () => {
   try { fs.unlinkSync(statePath); } catch (e) {}
   const hooks = await loadPlugin({});
   const system = await transform(hooks);
   assert.equal(system.length, 1);
-  assert.match(system[0], /PONYTAIL MODE ACTIVE — level: full/);
-  assert.match(system[0], /lazy senior developer/);
+  assert.match(system[0], /HERO — profile: concise/);
+  assert.match(system[0], /short, clear explanation/);
 });
 
-test('command.execute.before persists /ponytail ultra, transform follows it', async () => {
+test('command.execute.before persists /hero thorough, transform follows it', async () => {
   const hooks = await loadPlugin({});
-  await hooks['command.execute.before']({ command: 'ponytail', arguments: 'ultra', sessionID: 's' });
-  assert.equal(fs.readFileSync(statePath, 'utf8'), 'ultra');
+  await hooks['command.execute.before']({ command: 'hero', arguments: 'thorough', sessionID: 's' });
+  assert.equal(fs.readFileSync(statePath, 'utf8'), 'thorough');
   const system = await transform(hooks);
-  assert.match(system[0], /PONYTAIL MODE ACTIVE — level: ultra/);
+  assert.match(system[0], /HERO — profile: thorough/);
 });
 
-test('/ponytail off persists off and transform injects nothing', async () => {
+test('/hero off persists off and transform injects nothing', async () => {
   const hooks = await loadPlugin({});
-  await hooks['command.execute.before']({ command: 'ponytail', arguments: 'off', sessionID: 's' });
+  await hooks['command.execute.before']({ command: 'hero', arguments: 'off', sessionID: 's' });
   assert.equal(fs.readFileSync(statePath, 'utf8'), 'off');
   const system = await transform(hooks);
   assert.deepEqual(system, []);

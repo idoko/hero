@@ -2,150 +2,126 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const {
-  DEFAULT_MODE,
-  getDefaultMode,
-  normalizeMode,
-  normalizeConfigMode,
-  normalizePersistedMode,
-  writeDefaultMode,
-} = require("../hooks/ponytail-config.js");
-const { getPonytailInstructions, filterSkillBodyForMode } = require("../hooks/ponytail-instructions.js");
+  DEFAULT_PROFILE,
+  OFF,
+  getDefaultProfile,
+  listProfiles,
+  normalizeProfile,
+  parseHeroCommand,
+  writeDefaultProfile,
+} = require("../hooks/hero-config.js");
+const { getGuidanceInstructions } = require("../hooks/hero-instructions.js");
 
-export { filterSkillBodyForMode };
-export const readDefaultMode = getDefaultMode;
+export const readDefaultProfile = getDefaultProfile;
+export { parseHeroCommand, writeDefaultProfile };
 
-export function resolveSessionMode(entries, fallbackMode = DEFAULT_MODE) {
-  const fallback = normalizePersistedMode(fallbackMode) || DEFAULT_MODE;
+const SESSION_ENTRY = "hero-profile";
+
+export function resolveSessionProfile(entries, fallbackProfile = DEFAULT_PROFILE) {
+  const fallback = normalizeProfile(fallbackProfile) || DEFAULT_PROFILE;
   if (!Array.isArray(entries)) return fallback;
 
   for (let i = entries.length - 1; i >= 0; i -= 1) {
     const entry = entries[i];
-    if (entry?.type !== "custom" || entry?.customType !== "ponytail-mode") continue;
-
-    const mode = normalizePersistedMode(entry?.data?.mode);
-    if (mode) return mode;
+    if (entry?.type !== "custom" || entry?.customType !== SESSION_ENTRY) continue;
+    const profile = entry?.data?.profile;
+    if (profile === OFF || normalizeProfile(profile)) return profile;
   }
 
   return fallback;
 }
 
-export function parsePonytailCommand(text, defaultMode = DEFAULT_MODE) {
-  const fallback = normalizePersistedMode(defaultMode) || DEFAULT_MODE;
-  const normalizedText = String(text || "").trim().toLowerCase();
+export default function heroExtension(pi) {
+  let currentProfile = getDefaultProfile();
+  let configuredDefault = currentProfile;
 
-  if (!normalizedText) {
-    return { type: "set-mode", mode: fallback === "off" ? "full" : fallback };
-  }
-
-  const [primary, secondary] = normalizedText.split(/\s+/);
-
-  if (primary === "status") return { type: "status" };
-
-  if (primary === "default") {
-    const mode = normalizeConfigMode(secondary);
-    return mode ? { type: "set-default", mode } : { type: "invalid", reason: "invalid-default-mode" };
-  }
-
-  const mode = normalizeMode(primary);
-  return mode ? { type: "set-mode", mode } : { type: "invalid", reason: "invalid-mode", mode: primary };
-}
-
-export { writeDefaultMode };
-
-export default function ponytailExtension(pi) {
-  let currentMode = DEFAULT_MODE;
-  let configuredDefaultMode = getDefaultMode();
-
-  const setMode = (mode, ctx) => {
-    const normalized = normalizePersistedMode(mode);
+  const setProfile = (profile, ctx) => {
+    const normalized = profile === OFF ? OFF : normalizeProfile(profile);
     if (!normalized) return;
-
-    currentMode = normalized;
-    pi.appendEntry("ponytail-mode", { mode: normalized });
-    ctx?.ui?.notify?.(`Ponytail mode set to ${normalized}.`, "info");
+    currentProfile = normalized;
+    pi.appendEntry(SESSION_ENTRY, { profile: normalized });
+    ctx?.ui?.notify?.(
+      normalized === OFF ? "Hero off." : `Hero profile set to ${normalized}.`,
+      "info",
+    );
   };
 
-  const sendAlias = (skillName, args, ctx) => {
-    const normalized = String(args || "").trim();
-    const message = normalized ? `${skillName} ${normalized}` : skillName;
-
-    if (ctx?.isIdle?.() === false) {
-      pi.sendUserMessage(message, { deliverAs: "followUp" });
-      ctx?.ui?.notify?.(`${skillName} queued as follow-up.`, "info");
-      return;
-    }
-
-    pi.sendUserMessage(message);
-  };
-
-  pi.registerCommand("ponytail", {
-    description: "Set or report Ponytail mode",
+  pi.registerCommand("hero", {
+    description: "Set, report, or manage the active hero guidance profile",
     handler: async (args, ctx) => {
-      const parsed = parsePonytailCommand(args, configuredDefaultMode);
+      const parsed = parseHeroCommand(args, configuredDefault);
 
       if (parsed.type === "status") {
-        ctx?.ui?.notify?.(`Ponytail: current ${currentMode} • default ${configuredDefaultMode}`, "info");
+        ctx?.ui?.notify?.(`Hero: current ${currentProfile} • default ${configuredDefault}`, "info");
+        return;
+      }
+
+      if (parsed.type === "list") {
+        ctx?.ui?.notify?.(`Hero profiles: ${listProfiles().join(", ") || "(none)"}`, "info");
+        return;
+      }
+
+      if (parsed.type === "set") {
+        setProfile(parsed.profile, ctx);
         return;
       }
 
       if (parsed.type === "set-default") {
-        const written = writeDefaultMode(parsed.mode);
+        const written = writeDefaultProfile(parsed.profile);
         if (written) {
-          configuredDefaultMode = getDefaultMode();
-          const message = configuredDefaultMode === written
-            ? `Default Ponytail mode set to ${written}.`
-            : `Saved default ${written}, but env override keeps default at ${configuredDefaultMode}.`;
+          configuredDefault = getDefaultProfile();
+          const message = configuredDefault === written
+            ? `Default hero profile set to ${written}.`
+            : `Saved default ${written}, but env override keeps default at ${configuredDefault}.`;
           ctx?.ui?.notify?.(message, "info");
         }
         return;
       }
 
-      if (parsed.type === "set-mode") {
-        setMode(parsed.mode, ctx);
+      if (parsed.type === "set-every" || parsed.type === "every-status") {
+        // pi injects the active profile every turn already (before_agent_start),
+        // so every-prompt reinforcement is always effectively on here.
+        ctx?.ui?.notify?.("Hero already reinforces the active profile every turn in pi.", "info");
         return;
       }
 
-      ctx?.ui?.notify?.("Unknown or unsupported /ponytail mode.", "warning");
+      if (parsed.type === "show") {
+        const name = parsed.name || (currentProfile !== OFF ? currentProfile : configuredDefault);
+        const guidance = getGuidanceInstructions(name);
+        ctx?.ui?.notify?.(guidance || `Unknown hero profile "${name}".`, "info");
+        return;
+      }
+
+      if (parsed.type === "manage") {
+        ctx?.ui?.notify?.(
+          `To ${parsed.action} a profile, edit ~/.config/hero/profiles/${parsed.name || "<name>"}.md.`,
+          "info",
+        );
+        return;
+      }
+
+      ctx?.ui?.notify?.(`Unknown hero profile. Available: ${listProfiles().join(", ") || "(none)"}.`, "warning");
     },
-  });
-
-  pi.registerCommand("ponytail-review", {
-    description: "Run /skill:ponytail-review",
-    handler: (_args, ctx) => sendAlias("/skill:ponytail-review", "", ctx),
-  });
-
-  pi.registerCommand("ponytail-audit", {
-    description: "Run /skill:ponytail-audit",
-    handler: (_args, ctx) => sendAlias("/skill:ponytail-audit", "", ctx),
-  });
-
-  pi.registerCommand("ponytail-debt", {
-    description: "Run /skill:ponytail-debt",
-    handler: (_args, ctx) => sendAlias("/skill:ponytail-debt", "", ctx),
-  });
-
-  pi.registerCommand("ponytail-help", {
-    description: "Run /skill:ponytail-help",
-    handler: (_args, ctx) => sendAlias("/skill:ponytail-help", "", ctx),
   });
 
   pi.on("input", async (event) => {
     if (event?.source === "extension") return;
-
     const text = String(event?.text || "");
-    if (currentMode !== "off" && /\b(stop ponytail|normal mode)\b/i.test(text)) {
-      setMode("off");
+    if (currentProfile !== OFF && /\b(stop hero|normal mode)\b/i.test(text)) {
+      setProfile(OFF);
     }
   });
 
   pi.on("session_start", async (_event, ctx) => {
     const entries = ctx?.sessionManager?.getBranch?.() || ctx?.sessionManager?.getEntries?.() || [];
-    configuredDefaultMode = getDefaultMode();
-    currentMode = resolveSessionMode(entries, configuredDefaultMode);
+    configuredDefault = getDefaultProfile();
+    currentProfile = resolveSessionProfile(entries, configuredDefault);
   });
 
   pi.on("before_agent_start", async (event) => {
-    if (!currentMode || currentMode === "off") return;
-    return { systemPrompt: `${event.systemPrompt}\n\n${getPonytailInstructions(currentMode)}` };
+    if (!currentProfile || currentProfile === OFF) return;
+    const guidance = getGuidanceInstructions(currentProfile);
+    if (!guidance) return;
+    return { systemPrompt: `${event.systemPrompt}\n\n${guidance}` };
   });
 }

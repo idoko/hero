@@ -1,165 +1,124 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <img src="assets/logo.png" width="220" alt="Ponytail, the lazy senior dev">
-  </picture>
-</p>
-
-<h1 align="center">Ponytail</h1>
+<h1 align="center">Hero</h1>
 
 <p align="center">
-  <em>He says nothing. He writes one line. It works.</em>
+  <em>Guidance profiles for your AI agent. Short, clear answers by default — your rules, your way.</em>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/stars/DietrichGebert/ponytail?style=flat-square&color=111111&label=stars" alt="Stars">
-  <img src="https://img.shields.io/github/v/release/DietrichGebert/ponytail?style=flat-square&color=111111&label=release" alt="Release">
-  <img src="https://img.shields.io/badge/works%20with-11%20agents-111111?style=flat-square" alt="Works with 11 agents">
+  <img src="https://img.shields.io/badge/works%20with-many%20agents-111111?style=flat-square" alt="Works with many agents">
   <img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license">
-</p>
-
-<p align="center">
-  <strong>80-94% less code &middot; 3-6&times; faster &middot; 47-77% cheaper</strong><br>
-  <sub>Median of 10 runs across Haiku, Sonnet, and Opus. <a href="benchmarks/">Reproduce it yourself.</a></sub>
 </p>
 
 ---
 
-You know him. Long ponytail. Oval glasses. Has been at the company longer than the version control. You show him fifty lines; he looks at them, says nothing, and replaces them with one.
+Hero injects a named **guidance profile** into your agent every session — a small
+set of rules that steer *how* it responds (length, tone, depth). The default
+profile, `concise`, makes the agent answer with a short, clear explanation and
+expand only when you ask. Switch profiles, set a default, or write your own.
 
-Ponytail puts him inside your AI agent.
-
-## Before / after
-
-You ask for a date picker. Your agent installs flatpickr, writes a wrapper component, adds a stylesheet, and starts a discussion about timezones.
-
-With ponytail:
-
-```html
-<!-- ponytail: browser has one -->
-<input type="date">
-```
-
-More survivors in [examples/](examples/).
-
-## Numbers
-
-Five everyday tasks (email validator, debounce, CSV sum, countdown timer, rate limiter), three models, three arms: no skill, the [caveman](https://github.com/JuliusBrussee/caveman) skill, and ponytail. Ten runs per cell, median reported.
-
-<p align="center">
-  <img src="assets/benchmark-3model.svg" width="860" alt="Median lines of code per arm across Haiku, Sonnet and Opus; ponytail writes 80-94% less code than the no-skill baseline">
-</p>
-
-**80-94% less code, 47-77% less cost, and 3-6× faster than a no-skill agent, on every model.** Every shortcut ponytail takes is marked in the code with a `ponytail:` comment naming its upgrade path. Reproduce it yourself: `npx promptfoo eval -c benchmarks/promptfooconfig.yaml`. Method and raw numbers: [benchmarks/](benchmarks/). Production-grade tasks, where an unconstrained agent bloats far more, are written up in [benchmarks/results/](benchmarks/results/).
+Hero is a rebrand and generalization of the [ponytail](https://github.com/DietrichGebert/ponytail)
+plugin: it keeps ponytail's session-injection engine and makes the content yours.
 
 ## How it works
 
-Before writing code, the agent stops at the first rung that holds:
+1. On session start, a hook reads your default profile and injects its rules as hidden context.
+2. `/hero <profile>` switches the active profile for the session; a statusline badge shows it (`[HERO:CONCISE]`).
+3. Profiles are plain Markdown files you own. Edit them, or use `/hero add` / `/hero edit`.
 
-```
-1. Does this need to exist?   → no: skip it (YAGNI)
-2. Stdlib does it?            → use it
-3. Native platform feature?   → use it
-4. Installed dependency?      → use it
-5. One line?                  → one line
-6. Only then: the minimum that works
-```
+Profiles live in `~/.config/hero/profiles/*.md` (Windows: `%APPDATA%\hero\profiles\`).
+Three starters ship and are seeded there on first run:
 
-Lazy, not negligent: trust-boundary validation, data-loss handling, security, and accessibility are never on the chopping block.
-
-## Install
-
-The most effort ponytail will ever ask of you:
-
-### Claude Code
-
-```
-/plugin marketplace add DietrichGebert/ponytail
-/plugin install ponytail@ponytail
-```
-
-### Codex
-
-```bash
-codex plugin marketplace add DietrichGebert/ponytail
-codex
-```
-
-Open `/plugins`, select the Ponytail marketplace, and install Ponytail. Then
-open `/hooks`, review and trust its two lifecycle hooks, and start a new thread.
-
-### Pi agent harness
-
-```
-pi install git:github.com/DietrichGebert/ponytail
-```
-
-### OpenCode
-
-Run OpenCode from a checkout of this repo (the plugin reuses its `hooks/` and `skills/`), and add to `opencode.json`:
-
-```json
-{ "plugin": ["./.opencode/plugins/ponytail.mjs"] }
-```
-
-Injects the ruleset every turn at the active level; adds the `/ponytail` commands (see [Commands](#commands)). OpenCode also auto-loads this repo's `AGENTS.md`, so the rules hold even without the plugin. The plugin adds the `lite/full/ultra/off` levels.
-
-### Gemini CLI
-
-```bash
-gemini extensions install https://github.com/DietrichGebert/ponytail
-```
-
-Loads the ruleset as always-on context every session and registers the `/ponytail` commands; the `skills/` ship too, activated when a task needs them.
-
-That was it. He'd be proud. He won't say it.
-
-Active every session, with a handful of commands (see [Commands](#commands)). `/ponytail ultra` exists for when the codebase has wronged you personally. Startup and mode-change text shows the current mode.
-
-Cursor, Windsurf, Cline, Copilot, Aider, Kiro: copy the matching rules file from this repo ([`.cursor/rules/`](.cursor/rules/), [`.windsurf/rules/`](.windsurf/rules/), [`.clinerules/`](.clinerules/), [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`AGENTS.md`](AGENTS.md), [`.kiro/steering/`](.kiro/steering/)).
-
-Kiro: copy `.kiro/steering/ponytail.md` to `~/.kiro/steering/` (global) or `.kiro/steering/` in your project.
-
-GitHub Copilot CLI: it already reads `AGENTS.md` and `.github/copilot-instructions.md` in a project, or copy the rules into `~/.copilot/copilot-instructions.md` to run ponytail in every project.
-
-Antigravity and VS Code with the Codex extension: both read `AGENTS.md`, which this repo ships, so it works from the repo root with no setup (`~/.codex/AGENTS.md` makes Codex global, `.agents/rules/` makes it an always-on rule in Antigravity).
-
-Which files map to which agent: [Agent portability](docs/agent-portability.md).
+| Profile | What it does |
+|---------|--------------|
+| **concise** | Short, clear answers; lead with the answer; expand only when asked. Default. |
+| **thorough** | Explain the reasoning, alternatives, and trade-offs. |
+| **ponytail** | The original [ponytail](https://github.com/DietrichGebert/ponytail) persona — the laziest senior dev in the room: YAGNI, stdlib over dependencies, the best code is the code you never wrote. |
 
 ## Commands
 
 | Command | What it does |
 |---------|--------------|
-| `/ponytail [lite \| full \| ultra \| off]` | Set the intensity, or turn it off. No argument reports the current level. |
-| `/ponytail-review` | Review the current diff for over-engineering, hands back a delete-list. |
-| `/ponytail-audit` | Audit the whole repo for over-engineering, not just the diff. |
-| `/ponytail-debt` | Harvest the `ponytail:` shortcuts you've deferred into a ledger, so "later" doesn't become "never". |
-| `/ponytail-help` | Quick reference for the commands above. |
+| `/hero` | Report the active profile and list available ones. |
+| `/hero <profile>` | Switch the active profile for this session. |
+| `/hero list` | List available profiles. |
+| `/hero show [name]` | Show the exact guidance text a profile injects (no name = the active one). |
+| `/hero on` / `/hero off` | Enable / disable injection for this session. |
+| `/hero every on` / `/hero every off` | Re-inject the active profile on every prompt vs. session start only. |
+| `/hero default <profile>` | Set the profile that activates every session. |
+| `/hero add [name]` / `/hero edit <name>` / `/hero remove <name>` | Manage profiles (via the `hero` skill). |
 
-Commands need a skill-capable host (Claude Code, Codex, OpenCode, Gemini, pi). In Codex they're skills, invoke with `@` (`@ponytail-review`). The instruction-only adapters (Cursor, Windsurf, Cline, Copilot, Kiro, Antigravity) load the always-on ruleset without the commands.
+Say "stop hero" or "normal mode" to turn it off. Codex uses `@hero`.
+
+## Install
+
+### Claude Code
+
+```
+/plugin marketplace add idoko/hero
+/plugin install hero@hero
+```
+
+### Codex
+
+```bash
+codex plugin marketplace add idoko/hero
+codex
+```
+
+Open `/plugins`, install Hero, then open `/hooks` and trust its two lifecycle hooks.
+
+### OpenCode
+
+Run OpenCode from a checkout of this repo and add to `opencode.json`:
+
+```json
+{ "plugin": ["./.opencode/plugins/hero.mjs"] }
+```
+
+### Gemini CLI / pi
+
+```bash
+gemini extensions install https://github.com/idoko/hero
+pi install git:github.com/idoko/hero
+```
+
+### Instruction-only hosts
+
+Cursor, Windsurf, Cline, Copilot, Kiro, Antigravity can't run hooks, so they get
+the default `concise` guidance as a static rule file. Copy the matching file:
+[`.cursor/rules/`](.cursor/rules/), [`.windsurf/rules/`](.windsurf/rules/),
+[`.clinerules/`](.clinerules/), [`.github/copilot-instructions.md`](.github/copilot-instructions.md),
+[`AGENTS.md`](AGENTS.md), [`.kiro/steering/`](.kiro/steering/). Profile switching
+needs a hook-capable host (Claude Code, Codex, OpenCode, pi).
+
+Which files map to which agent: [Agent portability](docs/agent-portability.md).
+
+## Configure the default
+
+Resolution order: `HERO_DEFAULT_PROFILE` env var > `~/.config/hero/config.json` > `concise`.
+
+```bash
+export HERO_DEFAULT_PROFILE=thorough
+```
+
+```json
+{ "defaultProfile": "thorough" }
+```
+
+Set `"off"` to disable auto-activation; turn it on with `/hero`.
+
+By default the profile is injected once at session start (and on compaction).
+For stronger adherence on long sessions, turn on every-prompt reinforcement with
+`/hero every on` (persisted as `{ "everyPrompt": true }`, or `HERO_EVERY_PROMPT=1`).
 
 ## Development
 
-When changing the compact rule text, keep the agent copies aligned:
+When changing the default guidance, keep the instruction-only copies aligned with `AGENTS.md`:
 
 ```bash
-node scripts/check-rule-copies.js
+npm test   # alignment check + hook/adapter test suites
 ```
-
-## FAQ
-
-**Does it need a config file?**
-No.
-
-**What if I really need the 120-line cache class?**
-You don't. Insist anyway and he'll build it. Slowly. Correctly. While looking at you.
-
-**Does it scale?**
-The code you never wrote scales infinitely. Zero bugs, zero CVEs, 100% uptime since forever.
-
-**Why "ponytail"?**
-You know exactly why.
 
 ## License
 
-[MIT](LICENSE). The shortest license that works.
+[MIT](LICENSE).
